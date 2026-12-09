@@ -45,3 +45,7 @@ demo_tutos.db*
 
 # Graphe de code généré (graphify)
 graphify-out/
+
+# Clés USB des profs (jetons secrets)
+prof.json
+cles_usb/
