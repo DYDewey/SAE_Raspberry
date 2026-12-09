@@ -31,9 +31,10 @@ _attente = None   # {"etudiant_id": int | None, "device_id": str, "depuis": date
 
 
 def est_accueil(boitier) -> bool:
-    """Boîtier coché "Accueil" dans Configuration : seul lui sert à enregistrer les cartes,
-    un boîtier de salle doit rester libre pour les pointages de cours."""
-    return bool(boitier.accueil)
+    """Boîtier coché "Accueil" dans Configuration, ou boîtier où la clé USB du secrétariat
+    est active : seuls eux servent à enregistrer les cartes (un boîtier de salle doit
+    rester libre pour les pointages de cours)."""
+    return bool(boitier.accueil or (boitier.prof_cle and boitier.prof_cle.secretaire))
 
 
 def demarrer(device_id: str, etudiant_id=None):

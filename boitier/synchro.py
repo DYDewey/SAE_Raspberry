@@ -21,9 +21,10 @@ PAUSE_RECHERCHE_S = 60         # au plus une recherche par minute
 
 
 class Synchro(threading.Thread):
-    def __init__(self, stockage, au_changement_etat=None, signaux=None):
+    def __init__(self, stockage, au_changement_etat=None, signaux=None, cle_active=None):
         super().__init__(daemon=True, name="synchro")
         self.stockage = stockage
+        self.cle_active = cle_active or (lambda: None)   # clé USB du prof (cle_usb.py)
         self.signaux = signaux               # LED bleue pendant un envoi, rouge s'il échoue
         self.au_changement_etat = au_changement_etat or (lambda en_ligne: None)
         self.en_ligne = None          # inconnu au démarrage
@@ -99,7 +100,8 @@ class Synchro(threading.Thread):
                 f"{config.SERVEUR_URL}/api/v1/sync",
                 # connexion : premier contact depuis le démarrage ou une coupure -> le serveur
                 # remet l'emploi du temps à jour
-                json={"device_id": config.DEVICE_ID, "batch": lot, "connexion": self.en_ligne is not True},
+                json={"device_id": config.DEVICE_ID, "batch": lot, "connexion": self.en_ligne is not True,
+                      "cle": self.cle_active()},
                 headers={"Authorization": f"Bearer {config.API_TOKEN}"},
                 timeout=config.DELAI_HTTP,
             )

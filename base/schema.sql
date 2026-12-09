@@ -3,6 +3,12 @@
 -- Normalement inutile : le serveur crée les tables tout seul au démarrage (main.py).
 -- Usage manuel : psql -U <utilisateur> -d <base> -f base/schema.sql
 
+CREATE TABLE cles_speciales (
+	role VARCHAR(16) NOT NULL, 
+	jeton VARCHAR(64) NOT NULL, 
+	PRIMARY KEY (role)
+);
+
 CREATE TABLE enseignements (
 	id SERIAL NOT NULL, 
 	code_cours VARCHAR(32) NOT NULL, 
@@ -39,6 +45,7 @@ CREATE TABLE pointages (
 	id_seance INTEGER, 
 	recu_le TIMESTAMP WITHOUT TIME ZONE, 
 	id_prof INTEGER, 
+	mode_sae BOOLEAN DEFAULT false NOT NULL, 
 	PRIMARY KEY (uuid)
 );
 CREATE INDEX ix_pointages_id_seance ON pointages (id_seance);
@@ -53,6 +60,7 @@ CREATE TABLE professeurs (
 	identifiant VARCHAR(64), 
 	mot_de_passe VARCHAR(255), 
 	jeton_cle VARCHAR(64), 
+	secretaire BOOLEAN DEFAULT false NOT NULL, 
 	PRIMARY KEY (id), 
 	UNIQUE (identifiant)
 );
@@ -82,9 +90,11 @@ CREATE TABLE boitiers (
 	derniere_synchro TIMESTAMP WITHOUT TIME ZONE, 
 	mode_sae BOOLEAN DEFAULT false NOT NULL, 
 	accueil BOOLEAN DEFAULT false NOT NULL, 
+	id_prof_cle INTEGER, 
 	PRIMARY KEY (device_id), 
 	FOREIGN KEY(id_prof) REFERENCES professeurs (id) ON DELETE SET NULL, 
-	FOREIGN KEY(id_salle) REFERENCES salles (id) ON DELETE SET NULL
+	FOREIGN KEY(id_salle) REFERENCES salles (id) ON DELETE SET NULL, 
+	FOREIGN KEY(id_prof_cle) REFERENCES professeurs (id) ON DELETE SET NULL
 );
 CREATE INDEX ix_boitiers_device_id ON boitiers (device_id);
 

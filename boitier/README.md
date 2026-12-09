@@ -81,6 +81,12 @@ Chaque prof peut avoir une clé USB : il la branche quelques secondes sur **n'im
 2. Copier `prof.json` à la racine d'une clé USB (FAT32 ou exFAT).
 3. Le prof branche la clé en arrivant : LED verte + 3 bips. Il peut la retirer aussitôt (1 bip long) : **le boîtier reste à son nom** jusqu'à ce qu'une autre clé soit branchée, même après un redémarrage.
 
+**Deux clés spéciales :**
+* **Clé du secrétariat** (bouton <kbd>Secrétariat</kbd> sur la ligne du prof, puis regénérer sa clé) : le boîtier où elle est branchée devient un boîtier d'**accueil** : il apparaît dans « Scanner la carte » et une carte inconnue n'allume plus la LED rouge. Ses bips ne sont pas des présences.
+* **Clé SAE** (Configuration > Boîtiers > <kbd>Clé USB SAE</kbd>) : le boîtier passe en **mode SAE** (chaque bip va à la séance de SAE du groupe de l'étudiant).
+
+Le boîtier annonce la clé active au serveur à chaque synchro (toutes les 10 s), le serveur vérifie son jeton.
+
 * **Aucun programme n'est lancé depuis la clé** : le boîtier lit seulement `prof.json` (montage en lecture seule, démonté aussitôt). Une clé piégée ne peut donc rien exécuter.
 * **Le jeton est vérifié par le serveur.** Regénérer `prof.json` invalide l'ancienne clé (clé perdue). Une fausse clé est ignorée : les bips vont au prof attitré.
 * **Hors ligne :** le prof de la clé est enregistré avec chaque bip dans la base locale ; il part avec le bip au retour du réseau.

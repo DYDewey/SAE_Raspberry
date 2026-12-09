@@ -76,10 +76,22 @@ def cle_usb(prof_id: int, db: Session = Depends(get_db)):
         return RedirectResponse(url="/admin/professeurs", status_code=303)
     prof.jeton_cle = secrets.token_hex(16)
     db.commit()
-    contenu = json.dumps({"id_prof": prof.id, "nom": f"{prof.prenom} {prof.nom}", "jeton": prof.jeton_cle},
-                         ensure_ascii=False, indent=2)
+    contenu = json.dumps({"id_prof": prof.id, "nom": f"{prof.prenom} {prof.nom}", "jeton": prof.jeton_cle,
+                          "secretaire": bool(prof.secretaire)}, ensure_ascii=False, indent=2)
     return Response(contenu, media_type="application/json",
                     headers={"Content-Disposition": 'attachment; filename="prof.json"'})
+
+
+@router.post("/professeurs/{prof_id}/secretaire")
+def basculer_secretaire(prof_id: int, request: Request, db: Session = Depends(get_db)):
+    """Secrétariat oui/non. La clé USB doit être regénérée : prof.json porte ce rôle."""
+    prof = db.get(models.ProfesseurDB, prof_id)
+    if prof:
+        prof.secretaire = not prof.secretaire
+        db.commit()
+        role = "secrétariat : sa clé USB servira à enregistrer les cartes" if prof.secretaire else "professeur"
+        flash(request, f"{prof.prenom} {prof.nom} : {role}. Regénérez sa clé USB.", "warning")
+    return RedirectResponse(url="/admin/professeurs", status_code=303)
 
 
 @router.post("/professeurs/{prof_id}/compte/supprimer")

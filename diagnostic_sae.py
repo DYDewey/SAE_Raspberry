@@ -34,5 +34,5 @@ for p in db.query(models.PointageDB).order_by(models.PointageDB.recu_le.desc()).
         print(f"    n°{s.id:<5} {cours.get(s.id_enseignement, '?')[:35]:35} groupe {g:15} "
               f"SAE={'oui' if est_sae(cours.get(s.id_enseignement)) else 'non'}  "
               f"étudiant concerné={'oui' if etudiant_concerne(noms, g) else 'non'}")
-    nouvelle = trouver_seance(db, boitier, p.nfc_uid, p.timestamp, p.id_prof)
+    nouvelle = trouver_seance(db, boitier, p.nfc_uid, p.timestamp, p.id_prof, p.mode_sae)
     print(f"  -> séance trouvée maintenant : {nouvelle.id if nouvelle else 'AUCUNE'}")

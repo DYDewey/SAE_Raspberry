@@ -1,9 +1,10 @@
 """Configuration : boîtiers, salles, groupes, purge RGPD."""
+import json
 import secrets
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -82,6 +83,19 @@ def modifier_boitier(device_id: str, request: Request, id_prof: str = Form(""), 
         rattacher_pointages(db, fin - timedelta(days=8), fin)
         flash(request, f"Boîtier {device_id} mis à jour.")
     return RedirectResponse(url=RETOUR + "#boitiers", status_code=303)
+
+
+@router.post("/cle-sae")
+def cle_sae(db: Session = Depends(get_db)):
+    """prof.json de la clé USB « SAE » : branchée sur n'importe quel boîtier, il passe en
+    mode SAE. Nouveau jeton à chaque fois : les anciennes clés SAE ne marchent plus."""
+    cle = db.get(models.CleSpecialeDB, "sae") or models.CleSpecialeDB(role="sae", jeton="")
+    cle.jeton = secrets.token_hex(16)
+    db.add(cle)
+    db.commit()
+    contenu = json.dumps({"mode": "sae", "nom": "SAE", "jeton": cle.jeton}, ensure_ascii=False, indent=2)
+    return Response(contenu, media_type="application/json",
+                    headers={"Content-Disposition": 'attachment; filename="prof.json"'})
 
 
 @router.post("/boitiers/{device_id}/nouveau-token")

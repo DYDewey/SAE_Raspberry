@@ -1,6 +1,6 @@
 """Clé USB du prof : branchée sur n'importe quel boîtier, les bips vont à SES cours."""
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import models
 from conftest import DEBUT, utc
@@ -161,3 +161,98 @@ def test_ancienne_base_locale_migree(tmp_path):
     conn.close()
     local = stockage.Stockage(str(chemin))
     assert local.a_envoyer(10) == [{"uuid": "u1", "nfc_uid": "AA000001", "timestamp": "2026-10-12T06:00:00Z"}]
+
+
+# ---------- Clé du secrétariat : n'importe quel boîtier enregistre les cartes ----------
+
+def sync(client, lot=(), cle=None):
+    return client.post("/api/v1/sync", json={"device_id": "RPI-001", "batch": list(lot), "cle": cle},
+                       headers=ENTETE_1)
+
+
+def secretaire(db):
+    s = models.ProfesseurDB(nom="Secret", prenom="Flo", secretaire=True, jeton_cle="cle-flo")
+    db.add(s)
+    db.commit()
+    return s
+
+
+def test_cle_secretaire_permet_d_enregistrer_une_carte(client, db, iut):
+    connecter_admin(client)
+    sec = secretaire(db)
+    etudiant = iut["etudiants"][0]
+    # Sans la clé, RPI-001 (boîtier de salle) est refusé pour « Scanner la carte »
+    r = client.post("/admin/scan/demarrer", data={"device_id": "RPI-001", "etudiant_id": etudiant.id})
+    assert r.status_code == 400
+    # La clé de la secrétaire est annoncée par le boîtier : il devient boîtier d'accueil
+    sync(client, cle={"id_prof": sec.id, "jeton": "cle-flo"})
+    r = client.post("/admin/scan/demarrer", data={"device_id": "RPI-001", "etudiant_id": etudiant.id})
+    assert r.json()["statut"] == "attente"
+    maintenant = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    r = sync(client, [{"uuid": "e1", "nfc_uid": "CC000001", "timestamp": maintenant,
+                       "id_prof": sec.id, "jeton_cle": "cle-flo"}], cle={"id_prof": sec.id, "jeton": "cle-flo"})
+    assert r.json()["enrolement"] is True
+    assert client.get("/admin/scan/etat").json()["statut"] == "trouve"
+    db.expire_all()
+    assert db.get(models.EtudiantDB, etudiant.id).carte.nfc_uid == "CC000001"
+
+
+def test_bip_secretaire_n_est_pas_une_presence(client, db, iut):
+    sec = secretaire(db)
+    sync(client, [{"uuid": "s1", "nfc_uid": "AA000001", "timestamp": utc(8, 5),
+                   "id_prof": sec.id, "jeton_cle": "cle-flo"}])
+    assert db.get(models.PointageDB, "s1").id_seance is None
+
+
+def test_fausse_cle_secretaire_refusee(client, db, iut):
+    connecter_admin(client)
+    sec = secretaire(db)
+    sync(client, cle={"id_prof": sec.id, "jeton": "faux"})
+    r = client.post("/admin/scan/demarrer", data={"device_id": "RPI-001", "etudiant_id": 0})
+    assert r.status_code == 400
+
+
+def test_basculer_secretaire_et_prof_json(client, db, iut):
+    connecter_admin(client)
+    prof1 = db.get(models.ProfesseurDB, iut["cours1"].id_prof)
+    client.post(f"/admin/professeurs/{prof1.id}/secretaire")
+    assert json.loads(client.post(f"/admin/professeurs/{prof1.id}/cle-usb").text)["secretaire"] is True
+
+
+# ---------- Clé SAE : n'importe quel boîtier passe en mode SAE ----------
+
+def test_cle_sae_rattache_a_la_sae_du_groupe(client, db, iut):
+    connecter_admin(client)
+    # SAE du TD1 à 8h, dans une autre salle avec un autre prof que RPI-001
+    sae = models.EnseignementDB(code_cours="SAE1.01", libelle="SAE 1.01 Projet")
+    db.add(sae)
+    db.flush()
+    c2 = iut["cours2"]
+    seance_sae = models.SeanceDB(id_enseignement=sae.id, id_groupe=iut["cours1"].id_groupe, id_salle=c2.id_salle,
+                                 id_prof=c2.id_prof, date_debut=c2.date_debut, date_fin=c2.date_fin)
+    db.add(seance_sae)
+    db.commit()
+    jeton = json.loads(client.post("/admin/configuration/cle-sae").text)["jeton"]
+    sync(client, [{"uuid": "a1", "nfc_uid": "AA000001", "timestamp": utc(8, 5), "mode": "sae", "jeton_cle": jeton},
+                  {"uuid": "a2", "nfc_uid": "AA000002", "timestamp": utc(8, 5), "mode": "sae", "jeton_cle": "faux"}])
+    assert db.get(models.PointageDB, "a1").id_seance == seance_sae.id
+    assert db.get(models.PointageDB, "a2").id_seance == iut["cours1"].id    # fausse clé : comme avant
+
+
+def test_boitier_cle_sae_et_secretaire(tmp_path, monkeypatch):
+    """Côté Pi : la clé SAE part avec les bips ; la clé secrétaire est reconnue."""
+    cle = tmp_path / "cle"
+    monkeypatch.setattr(cle_usb.config, "CLE_USB_SIMULEE", str(cle))
+    local = stockage.Stockage(str(tmp_path / "b.db"))
+    surveillance = cle_usb.SurveillanceCle(SignauxNotes(), local)
+    brancher(cle, {"mode": "sae", "nom": "SAE", "jeton": "js"})
+    surveillance.verifier()
+    assert surveillance.cle_active() == {"mode": "sae", "jeton": "js"}
+    local.ajouter("AA000001", surveillance.champs_pointage())
+    assert local.a_envoyer(10)[0]["mode"] == "sae"
+    assert not surveillance.secretaire
+    (cle / "prof.json").unlink()
+    surveillance.verifier()
+    brancher(cle, {"id_prof": 33, "nom": "Flo", "jeton": "jf", "secretaire": True})
+    surveillance.verifier()
+    assert surveillance.secretaire

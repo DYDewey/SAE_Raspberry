@@ -36,8 +36,11 @@ def analyser_prof(texte: str):
     """Texte de prof.json -> {"id_prof", "nom", "jeton"}, ou None s'il est mal formé."""
     try:
         donnees = json.loads(texte)
+        if donnees.get("mode") == "sae":                     # clé SAE (pas un prof)
+            jeton = str(donnees["jeton"])[:64]
+            return {"mode": "sae", "nom": "SAE", "jeton": jeton} if jeton else None
         prof = {"id_prof": int(donnees["id_prof"]), "nom": str(donnees.get("nom", ""))[:128],
-                "jeton": str(donnees["jeton"])[:64]}
+                "jeton": str(donnees["jeton"])[:64], "secretaire": donnees.get("secretaire") is True}
     except (ValueError, KeyError, TypeError):
         return None
     return prof if prof["id_prof"] > 0 and prof["jeton"] else None
@@ -81,10 +84,28 @@ class SurveillanceCle(threading.Thread):
         self.vues = set()
         self.arret = threading.Event()
 
+    @property
+    def secretaire(self) -> bool:
+        """Clé du secrétariat active : le boîtier sert à enregistrer les cartes."""
+        return bool(self.prof and self.prof.get("secretaire"))
+
+    def cle_active(self):
+        """Annoncée au serveur à chaque synchro (None : aucune clé)."""
+        prof = self.prof
+        if not prof:
+            return None
+        if prof.get("mode") == "sae":
+            return {"mode": "sae", "jeton": prof["jeton"]}
+        return {"id_prof": prof["id_prof"], "jeton": prof["jeton"]}
+
     def champs_pointage(self) -> dict:
         """À ajouter à chaque bip : le prof de la clé branchée, ou rien."""
         prof = self.prof
-        return {"id_prof": prof["id_prof"], "jeton_cle": prof["jeton"]} if prof else {}
+        if not prof:
+            return {}
+        if prof.get("mode") == "sae":
+            return {"mode": "sae", "jeton_cle": prof["jeton"]}
+        return {"id_prof": prof["id_prof"], "jeton_cle": prof["jeton"]}
 
     def verifier(self):
         """Un tour de surveillance (appelé toutes les secondes)."""

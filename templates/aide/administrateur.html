@@ -51,6 +51,9 @@
         <p>Cliquez sur <i class="bi bi-usb-drive"></i> : le fichier <strong>prof.json</strong> se télécharge. Copiez-le à la racine d'une clé USB et remettez-la au professeur.
            Il la branche quelques secondes sur n'importe quel boîtier (LED verte + 3 bips) puis la retire : les badges suivants sont rattachés à <strong>ses</strong> cours, jusqu'à ce qu'une autre clé soit branchée.
            Clé perdue : cliquez à nouveau sur <i class="bi bi-usb-drive-fill"></i>, l'ancienne clé ne fonctionne plus.</p>
+        <p><strong>Secrétariat :</strong> le bouton <i class="bi bi-person-badge"></i> fait de la personne la secrétaire (regénérez ensuite sa clé).
+           Sa clé branchée sur un boîtier en fait un boîtier d'accueil : il apparaît dans « Scanner la carte » pour enregistrer les cartes.
+           <strong>Clé SAE :</strong> bouton {{ bouton("Clé USB SAE") }} dans Configuration > Boîtiers : le boîtier passe en mode SAE.</p>
     {% endcall %}
     {% call encadre("attention", "Supprimer un professeur") %}
         <p>La corbeille supprime le professeur <strong>et tous ses cours</strong> de l'emploi du temps. À réserver aux erreurs d'import.</p>

@@ -7,7 +7,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**Résultat au 09/12/2026 : 63 tests, 63 réussis (≈ 18 s).**
+**Résultat au 09/12/2026 : 69 tests, 69 réussis (≈ 25 s).**
 
 ## API de synchronisation — `tests/test_api_sync.py` (11)
 
@@ -115,7 +115,7 @@ Bug trouvé en faisant les captures des tutos : le bandeau « Pas d'appel » s'a
 | `test_bandeau_quand_personne_n_a_badge` | cours sans aucun badge : le bandeau s'affiche |
 | `test_tous_presents_garde_les_badges_et_corrections` | « Tous présents » : les non-badgés passent Présent, les badges et corrections déjà faits ne changent pas |
 
-## Clé USB du prof — `tests/test_cle_usb.py` (9)
+## Clé USB du prof, du secrétariat et SAE — `tests/test_cle_usb.py` (15)
 
 | Test | Ce qui est vérifié |
 |---|---|
@@ -128,3 +128,9 @@ Bug trouvé en faisant les captures des tutos : le bandeau « Pas d'appel » s'a
 | `test_prof_garde_apres_retrait_et_redemarrage` | clé retirée ou boîtier redémarré : le prof reste ; une autre clé le remplace |
 | `test_prof_json_invalide_refuse` | `prof.json` mal formé : LED rouge, clé ignorée |
 | `test_ancienne_base_locale_migree` | base locale d'un boîtier déjà en service : migrée sans perdre les bips en attente |
+| `test_cle_secretaire_permet_d_enregistrer_une_carte` | boîtier de salle refusé pour « Scanner la carte » ; clé de la secrétaire active : accepté, la carte est associée à l'étudiant |
+| `test_bip_secretaire_n_est_pas_une_presence` | bip fait avec la clé du secrétariat : rattaché à aucun cours |
+| `test_fausse_cle_secretaire_refusee` | mauvais jeton : le boîtier ne devient pas boîtier d'accueil |
+| `test_basculer_secretaire_et_prof_json` | bouton Secrétariat ; le `prof.json` généré porte `"secretaire": true` |
+| `test_cle_sae_rattache_a_la_sae_du_groupe` | clé SAE : bip rattaché à la SAE du groupe ; fausse clé SAE : comme avant |
+| `test_boitier_cle_sae_et_secretaire` | côté Pi : la clé SAE part avec les bips, la clé secrétaire est reconnue |

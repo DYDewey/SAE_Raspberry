@@ -19,14 +19,24 @@ class PointageIn(BaseModel):
     uuid: str
     nfc_uid: str
     timestamp: str          # ISO 8601 en UTC, ex : "2026-10-07T11:20:00Z"
-    # Clé USB du prof branchée au moment du bip (prof.json) : facultatif
+    # Clé USB branchée au moment du bip (prof.json) : facultatif.
+    # Clé d'un prof : id_prof + jeton_cle ; clé SAE : mode="sae" + jeton_cle
     id_prof: int | None = None
     jeton_cle: str | None = None
+    mode: str | None = None
+
+
+class CleIn(BaseModel):
+    id_prof: int | None = None
+    mode: str | None = None          # "sae" pour la clé SAE
+    jeton: str
 
 
 class SyncIn(BaseModel):
     device_id: str
     batch: list[PointageIn] = []
+    # Clé USB active sur le boîtier (prof.json), annoncée à chaque synchro
+    cle: CleIn | None = None
     connexion: bool = False  # True au premier contact après un démarrage ou une coupure réseau
 
 
@@ -40,6 +50,13 @@ def prof_de_la_cle(db: Session, id_prof, jeton, cache: dict):
         cache[id_prof] = prof.jeton_cle if prof else None
     attendu = cache[id_prof]
     return id_prof if attendu and secrets.compare_digest(jeton, attendu) else None
+
+
+def cle_sae_valide(db: Session, mode, jeton) -> bool:
+    if mode != "sae" or not jeton:
+        return False
+    cle = db.get(models.CleSpecialeDB, "sae")
+    return bool(cle and secrets.compare_digest(jeton, cle.jeton))
 
 
 @router.get("/status")
@@ -70,6 +87,8 @@ def synchroniser(payload: SyncIn, authorization: str = Header(None), db: Session
     enrolement = scan.en_attente(boitier.device_id)
     confirmes, rejetes = [], []
     jetons = {}                                  # jeton de clé par prof, lu une fois par lot
+    boitier.id_prof_cle = prof_de_la_cle(db, payload.cle.id_prof, payload.cle.jeton, jetons) \
+        if payload.cle else None
     for item in payload.batch:
         if db.get(models.PointageDB, item.uuid):
             confirmes.append(item.uuid)          # déjà reçu (idempotence)
@@ -83,10 +102,11 @@ def synchroniser(payload: SyncIn, authorization: str = Header(None), db: Session
 
         uid = normaliser_uid(item.nfc_uid)
         id_prof = prof_de_la_cle(db, item.id_prof, item.jeton_cle, jetons)
-        seance = trouver_seance(db, boitier, uid, t, id_prof)
+        sae = cle_sae_valide(db, item.mode, item.jeton_cle)
+        seance = trouver_seance(db, boitier, uid, t, id_prof, sae)
         db.add(models.PointageDB(
             uuid=item.uuid, nfc_uid=uid, device_id=boitier.device_id, timestamp=t,
-            id_seance=seance.id if seance else None, recu_le=recu_le, id_prof=id_prof,
+            id_seance=seance.id if seance else None, recu_le=recu_le, id_prof=id_prof, mode_sae=sae,
         ))
         db.flush()                               # repère un uuid présent deux fois dans le lot
         confirmes.append(item.uuid)

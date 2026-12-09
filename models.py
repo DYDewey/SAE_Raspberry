@@ -43,6 +43,9 @@ class ProfesseurDB(Base):
     # Clé USB du prof : branchée sur un boîtier, ses bips sont rattachés à SES cours.
     # Jeton secret recopié dans prof.json sur la clé (regénérer = l'ancienne clé ne marche plus)
     jeton_cle = Column(String(64), nullable=True)
+    # Secrétariat : sa clé USB transforme n'importe quel boîtier en boîtier d'accueil
+    # (enregistrement des cartes) ; ses bips ne sont pas des présences
+    secretaire = Column(Boolean, nullable=False, default=False, server_default=text("false"))
 
 class EtudiantDB(Base):
     __tablename__ = "etudiants"
@@ -80,8 +83,11 @@ class BoitierDB(Base):
     mode_sae = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     # Boîtier d'accueil : le seul proposé pour enregistrer les cartes ("Scanner la carte")
     accueil = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # Prof dont la clé USB est active sur le boîtier (annoncée à chaque synchro, jeton vérifié)
+    id_prof_cle = Column(Integer, ForeignKey("professeurs.id", ondelete="SET NULL"), nullable=True)
 
-    professeur = relationship("ProfesseurDB")
+    professeur = relationship("ProfesseurDB", foreign_keys=[id_prof])
+    prof_cle = relationship("ProfesseurDB", foreign_keys=[id_prof_cle])
     salle = relationship("SalleDB")
 
 class PointageDB(Base):
@@ -94,6 +100,16 @@ class PointageDB(Base):
     recu_le = Column(DateTime, nullable=True)                  # heure de réception serveur
     # Prof dont la clé USB était branchée sur le boîtier au moment du bip (sinon NULL)
     id_prof = Column(Integer, nullable=True)
+    # Clé USB « SAE » branchée au moment du bip : rattaché à la SAE du groupe de l'étudiant
+    mode_sae = Column(Boolean, nullable=False, default=False, server_default=text("false"))
+
+
+class CleSpecialeDB(Base):
+    """Clé USB qui n'appartient pas à un prof : « sae » (boîtier en mode SAE).
+    Le jeton est recopié dans le prof.json de la clé."""
+    __tablename__ = "cles_speciales"
+    role = Column(String(16), primary_key=True)
+    jeton = Column(String(64), nullable=False)
 
 class PresenceManuelleDB(Base):
     """Statut saisi à la main par le prof (boîtier en panne, oubli de carte...).
@@ -167,9 +183,17 @@ def migrer_schema(engine):
                 conn.execute(text("ALTER TABLE professeurs ADD COLUMN mot_de_passe VARCHAR(255)"))
             if "jeton_cle" not in colonnes:
                 conn.execute(text("ALTER TABLE professeurs ADD COLUMN jeton_cle VARCHAR(64)"))
+            if "secretaire" not in colonnes:
+                conn.execute(text("ALTER TABLE professeurs ADD COLUMN secretaire BOOLEAN NOT NULL DEFAULT false"))
+    if insp.has_table("boitiers") and "id_prof_cle" not in {c["name"] for c in insp.get_columns("boitiers")}:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE boitiers ADD COLUMN id_prof_cle INTEGER"))
     if insp.has_table("pointages") and "id_prof" not in {c["name"] for c in insp.get_columns("pointages")}:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE pointages ADD COLUMN id_prof INTEGER"))
+    if insp.has_table("pointages") and "mode_sae" not in {c["name"] for c in insp.get_columns("pointages")}:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE pointages ADD COLUMN mode_sae BOOLEAN NOT NULL DEFAULT false"))
     if engine.dialect.name != "postgresql":
         return
     with engine.begin() as conn:

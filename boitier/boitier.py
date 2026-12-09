@@ -92,9 +92,10 @@ def main():
     from materiel import LectureIncomplete
 
     stockage = Stockage(config.BASE_LOCALE)
-    synchro = Synchro(stockage, au_changement_etat=signaux.etat_reseau, signaux=signaux)
-    anti_rebond = AntiRebond(config.ANTI_REBOND_S)
     cle = SurveillanceCle(signaux, stockage)
+    synchro = Synchro(stockage, au_changement_etat=signaux.etat_reseau, signaux=signaux,
+                      cle_active=cle.cle_active)
+    anti_rebond = AntiRebond(config.ANTI_REBOND_S)
 
     # Arrêt propre quand systemd arrête le service (SIGTERM)
     def arreter(*_):
@@ -158,8 +159,9 @@ def main():
                 continue
             synchro.demander_envoi()
             # Carte associée à aucun étudiant : le bip est gardé (on pourra l'attribuer
-            # ensuite depuis l'interface web), mais l'étudiant voit la LED rouge
-            if config.CONTROLE_CARTES and connue is False:
+            # ensuite depuis l'interface web), mais l'étudiant voit la LED rouge.
+            # Clé du secrétariat active : les cartes inconnues sont justement celles à enregistrer
+            if config.CONTROLE_CARTES and not cle.secretaire and connue is False:
                 log.warning("Badge %s INCONNU : associé à aucun étudiant (bip enregistré)", uid)
                 signaux.erreur()
                 continue

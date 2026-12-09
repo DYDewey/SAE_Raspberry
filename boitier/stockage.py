@@ -25,6 +25,8 @@ class Stockage:
             if "id_prof" not in colonnes:
                 self.conn.execute("ALTER TABLE pointages ADD COLUMN id_prof INTEGER")
                 self.conn.execute("ALTER TABLE pointages ADD COLUMN jeton_cle TEXT")
+            if "mode" not in colonnes:
+                self.conn.execute("ALTER TABLE pointages ADD COLUMN mode TEXT")      # "sae" : clé SAE
             self.conn.execute("CREATE INDEX IF NOT EXISTS idx_synced ON pointages(synced)")
             # Copie locale des cartes associées à un étudiant (envoyée par le serveur à chaque synchro)
             self.conn.execute("CREATE TABLE IF NOT EXISTS cartes_connues (nfc_uid TEXT PRIMARY KEY)")
@@ -44,10 +46,10 @@ class Stockage:
             **(cle or {}),
         }
         with self.verrou:
-            self.conn.execute("INSERT INTO pointages (uuid, nfc_uid, timestamp, id_prof, jeton_cle) "
-                              "VALUES (?, ?, ?, ?, ?)",
+            self.conn.execute("INSERT INTO pointages (uuid, nfc_uid, timestamp, id_prof, jeton_cle, mode) "
+                              "VALUES (?, ?, ?, ?, ?, ?)",
                               (pointage["uuid"], pointage["nfc_uid"], pointage["timestamp"],
-                               pointage.get("id_prof"), pointage.get("jeton_cle")))
+                               pointage.get("id_prof"), pointage.get("jeton_cle"), pointage.get("mode")))
             self.conn.commit()
         return pointage
 
@@ -83,13 +85,15 @@ class Stockage:
     def a_envoyer(self, limite: int) -> list:
         with self.verrou:
             lignes = self.conn.execute(
-                "SELECT uuid, nfc_uid, timestamp, id_prof, jeton_cle FROM pointages "
+                "SELECT uuid, nfc_uid, timestamp, id_prof, jeton_cle, mode FROM pointages "
                 "WHERE synced = 0 ORDER BY timestamp LIMIT ?", (limite,)).fetchall()
         lot = []
-        for u, n, t, prof, jeton in lignes:
+        for u, n, t, prof, jeton, mode in lignes:
             p = {"uuid": u, "nfc_uid": n, "timestamp": t}
             if prof:
                 p.update(id_prof=prof, jeton_cle=jeton)
+            elif mode:
+                p.update(mode=mode, jeton_cle=jeton)
             lot.append(p)
         return lot
 

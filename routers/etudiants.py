@@ -131,7 +131,8 @@ def _contexte_scan(request: Request, db: Session) -> dict:
     return {
         "boitiers_scan": [{"id": b.device_id,
                            "en_ligne": b.device_id in en_ligne,
-                           "prof": f"{b.professeur.nom} {b.professeur.prenom}" if b.professeur else ""}
+                           "prof": (f"clé de {b.prof_cle.prenom} {b.prof_cle.nom}" if b.prof_cle
+                                    else f"{b.professeur.nom} {b.professeur.prenom}" if b.professeur else "")}
                           for b in boitiers],
         "boitier_scan": choisi,
     }
