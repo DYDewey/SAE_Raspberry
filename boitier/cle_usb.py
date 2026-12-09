@@ -131,7 +131,10 @@ class SurveillanceCle(threading.Thread):
                 self.prof = prof
                 if self.stockage:
                     self.stockage.ecrire_info("prof_cle", json.dumps(prof))
-                log.info("Clé USB de %s branchée : les bips vont maintenant à ses cours", prof["nom"])
+                if prof.get("mode") == "sae":
+                    log.info("Clé SAE branchée : boîtier en mode SAE")
+                else:
+                    log.info("Clé USB de %s branchée : les bips vont maintenant à ses cours", prof["nom"])
                 self.signaux.cle_lue()
             else:
                 log.warning("Clé USB %s sans fichier prof.json valide à la racine : ignorée", nom_cle)

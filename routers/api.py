@@ -65,7 +65,7 @@ def appliquer_cle(db: Session, boitier, id_prof_cle, cle_sae: bool):
     dans le site n'est pas écrasé à chaque synchro).
     - clé d'un prof : ce prof, ni SAE ni accueil ;
     - clé du secrétariat : ce prof + accueil (enregistrement des cartes) ;
-    - clé SAE : mode SAE, pas accueil."""
+    - clé SAE : mode SAE, ni prof ni accueil."""
     boitier.id_prof_cle, boitier.cle_sae = id_prof_cle, cle_sae
     if id_prof_cle:
         prof = db.get(models.ProfesseurDB, id_prof_cle)
@@ -75,7 +75,7 @@ def appliquer_cle(db: Session, boitier, id_prof_cle, cle_sae: bool):
         print(f"Boîtier {boitier.device_id} : clé de {prof.prenom} {prof.nom}"
               f"{' (secrétariat)' if prof.secretaire else ''}.")
     elif cle_sae:
-        boitier.mode_sae, boitier.accueil = True, False
+        boitier.mode_sae, boitier.accueil, boitier.id_prof = True, False, None
         print(f"Boîtier {boitier.device_id} : clé SAE.")
 
 

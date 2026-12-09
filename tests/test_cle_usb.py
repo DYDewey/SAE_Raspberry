@@ -271,7 +271,7 @@ def test_la_cle_regle_le_boitier(client, db, iut):
         return b.id_prof, b.accueil, b.mode_sae
 
     sync(client, cle={"mode": "sae", "jeton": jeton_sae})
-    assert etat()[1:] == (False, True)
+    assert etat() == (None, False, True)
     sync(client, cle={"id_prof": sec.id, "jeton": "cle-flo"})
     assert etat() == (sec.id, True, False)
     sync(client, cle={"id_prof": prof2.id, "jeton": "cle-anne"})
