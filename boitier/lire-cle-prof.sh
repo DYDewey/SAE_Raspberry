@@ -38,7 +38,20 @@ if [ -n "$DEJA" ]; then
 fi
 
 mkdir -p "$POINT"
-mount -o ro,nosuid,nodev,noexec "/dev/$PERIPH" "$POINT"
+if ! mount -o ro,nosuid,nodev,noexec "/dev/$PERIPH" "$POINT" 2>/dev/null; then
+    # Le bureau du Raspberry est sans doute en train d'ouvrir la clé au même moment :
+    # on attend qu'il ait fini (5 s max) et on lit le fichier là où il l'a ouverte
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 0.5
+        DEJA=$(findmnt -rno TARGET "/dev/$PERIPH" 2>/dev/null | head -n 1 || true)
+        if [ -n "$DEJA" ]; then
+            head -c 4096 "$DEJA/prof.json"
+            exit 0
+        fi
+    done
+    echo "clé illisible : $PERIPH" >&2
+    exit 1
+fi
 trap 'umount "$POINT"' EXIT
 # 4 Ko maximum : prof.json fait une centaine d'octets
 head -c 4096 "$POINT/prof.json"

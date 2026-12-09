@@ -22,7 +22,7 @@ import config
 log = logging.getLogger("cle_usb")
 
 DISQUES = Path("/dev/disk/by-id")
-ESSAIS_CLE = 5                    # essais de lecture (1 par seconde) avant la LED rouge
+ESSAIS_CLE = 10                   # essais de lecture (1 par seconde) avant la LED rouge
 
 
 def lire_fichier_prof(chemin: Path):
