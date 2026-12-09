@@ -34,7 +34,7 @@ class Stockage:
                 "SELECT 1 FROM infos WHERE cle = 'cartes_recues'").fetchone() is not None
             self.cartes = {u for (u,) in self.conn.execute("SELECT nfc_uid FROM cartes_connues")}
 
-    def ajouter(self, nfc_uid: str, cle: dict | None = None) -> dict:
+    def ajouter(self, nfc_uid: str, cle: dict = None) -> dict:
         """Enregistre un bip (UUID v4 + heure UTC) avec synced = 0.
         cle : {"id_prof", "jeton_cle"} si la clé USB d'un prof est branchée."""
         pointage = {
