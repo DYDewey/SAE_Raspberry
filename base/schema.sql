@@ -91,6 +91,7 @@ CREATE TABLE boitiers (
 	mode_sae BOOLEAN DEFAULT false NOT NULL, 
 	accueil BOOLEAN DEFAULT false NOT NULL, 
 	id_prof_cle INTEGER, 
+	cle_sae BOOLEAN DEFAULT false NOT NULL, 
 	PRIMARY KEY (device_id), 
 	FOREIGN KEY(id_prof) REFERENCES professeurs (id) ON DELETE SET NULL, 
 	FOREIGN KEY(id_salle) REFERENCES salles (id) ON DELETE SET NULL, 

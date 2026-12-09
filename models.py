@@ -85,6 +85,7 @@ class BoitierDB(Base):
     accueil = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     # Prof dont la clé USB est active sur le boîtier (annoncée à chaque synchro, jeton vérifié)
     id_prof_cle = Column(Integer, ForeignKey("professeurs.id", ondelete="SET NULL"), nullable=True)
+    cle_sae = Column(Boolean, nullable=False, default=False, server_default=text("false"))   # clé SAE active
 
     professeur = relationship("ProfesseurDB", foreign_keys=[id_prof])
     prof_cle = relationship("ProfesseurDB", foreign_keys=[id_prof_cle])
@@ -188,6 +189,9 @@ def migrer_schema(engine):
     if insp.has_table("boitiers") and "id_prof_cle" not in {c["name"] for c in insp.get_columns("boitiers")}:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE boitiers ADD COLUMN id_prof_cle INTEGER"))
+    if insp.has_table("boitiers") and "cle_sae" not in {c["name"] for c in insp.get_columns("boitiers")}:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE boitiers ADD COLUMN cle_sae BOOLEAN NOT NULL DEFAULT false"))
     if insp.has_table("pointages") and "id_prof" not in {c["name"] for c in insp.get_columns("pointages")}:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE pointages ADD COLUMN id_prof INTEGER"))

@@ -65,6 +65,11 @@
                         <td>
                             <div class="fw-semibold"><i class="bi bi-circle-fill me-1 {{ 'text-success' if en_ligne else 'text-secondary' }}" style="font-size:.6rem"></i>{{ b.device_id }}</div>
                             <div class="small text-muted">{{ 'En ligne' if en_ligne else ('Vu le ' ~ (b.derniere_synchro | date_heure) if b.derniere_synchro else 'Jamais connecté') }}</div>
+                            {% if b.prof_cle or b.cle_sae %}
+                            <span class="badge text-bg-info-subtle text-info-emphasis border mt-1" title="Clé USB branchée en dernier sur ce boîtier">
+                                <i class="bi bi-usb-drive-fill me-1"></i>{% if b.cle_sae %}Clé SAE{% else %}Clé de {{ b.prof_cle.prenom }} {{ b.prof_cle.nom }}{% if b.prof_cle.secretaire %} (secrétariat){% endif %}{% endif %}
+                            </span>
+                            {% endif %}
                             <form action="/admin/configuration/boitiers/{{ b.device_id }}/modifier" method="post" id="f-boitier-{{ loop.index }}"></form>
                         </td>
                         <td>

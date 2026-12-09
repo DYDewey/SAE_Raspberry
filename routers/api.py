@@ -89,6 +89,7 @@ def synchroniser(payload: SyncIn, authorization: str = Header(None), db: Session
     jetons = {}                                  # jeton de clé par prof, lu une fois par lot
     boitier.id_prof_cle = prof_de_la_cle(db, payload.cle.id_prof, payload.cle.jeton, jetons) \
         if payload.cle else None
+    boitier.cle_sae = bool(payload.cle and cle_sae_valide(db, payload.cle.mode, payload.cle.jeton))
     for item in payload.batch:
         if db.get(models.PointageDB, item.uuid):
             confirmes.append(item.uuid)          # déjà reçu (idempotence)

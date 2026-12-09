@@ -256,3 +256,13 @@ def test_boitier_cle_sae_et_secretaire(tmp_path, monkeypatch):
     brancher(cle, {"id_prof": 33, "nom": "Flo", "jeton": "jf", "secretaire": True})
     surveillance.verifier()
     assert surveillance.secretaire
+
+
+def test_configuration_affiche_la_cle_active(client, db, iut):
+    connecter_admin(client)
+    prof2 = prof2_avec_cle(db, iut)
+    sync(client, cle={"id_prof": prof2.id, "jeton": "cle-anne"})
+    assert "Clé de Anne Durand" in client.get("/admin/configuration").text
+    jeton = json.loads(client.post("/admin/configuration/cle-sae").text)["jeton"]
+    sync(client, cle={"mode": "sae", "jeton": jeton})
+    assert "Clé SAE" in client.get("/admin/configuration").text
