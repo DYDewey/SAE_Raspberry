@@ -145,6 +145,9 @@ def test_prof_json_invalide_refuse(tmp_path, monkeypatch):
     signaux = SignauxNotes()
     surveillance = cle_usb.SurveillanceCle(signaux)
     brancher(cle, {"nom": "sans id ni jeton"})
+    for _ in range(cle_usb.ESSAIS_CLE - 1):          # on réessaie d'abord en silence
+        surveillance.verifier()
+    assert signaux.vus == []
     surveillance.verifier()
     assert signaux.vus == ["erreur"]
     assert surveillance.champs_pointage() == {}
@@ -296,3 +299,18 @@ def test_fausse_cle_ne_change_rien(client, db, iut):
     sync(client, cle={"id_prof": prof2.id, "jeton": "faux"})
     db.expire_all()
     assert db.get(models.BoitierDB, "RPI-001").id_prof == prof1_id
+
+
+def test_cle_lue_au_deuxieme_essai(tmp_path, monkeypatch):
+    """Le bureau du Pi ouvre la clé en même temps : 1re lecture ratée, 2e réussie, pas de LED rouge."""
+    monkeypatch.setattr(cle_usb.config, "CLE_USB_SIMULEE", "")
+    partition = tmp_path / "usb-CLE-0:0-part1"
+    monkeypatch.setattr(cle_usb, "cles_branchees", lambda: {partition})
+    lectures = iter([None, {"id_prof": 1, "nom": "Marguerite", "jeton": "j1"}])
+    monkeypatch.setattr(cle_usb, "lire_cle", lambda p: next(lectures))
+    signaux = SignauxNotes()
+    surveillance = cle_usb.SurveillanceCle(signaux)
+    surveillance.verifier()
+    surveillance.verifier()
+    assert signaux.vus == ["cle_lue"]
+    assert surveillance.champs_pointage()["id_prof"] == 1

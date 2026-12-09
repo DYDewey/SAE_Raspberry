@@ -22,6 +22,7 @@ import config
 log = logging.getLogger("cle_usb")
 
 DISQUES = Path("/dev/disk/by-id")
+ESSAIS_CLE = 5                    # essais de lecture (1 par seconde) avant la LED rouge
 
 
 def lire_fichier_prof(chemin: Path):
@@ -82,6 +83,7 @@ class SurveillanceCle(threading.Thread):
             self.prof = json.loads(stockage.lire_info("prof_cle"))
             log.info("Prof de la dernière clé USB : %s", self.prof["nom"])
         self.vues = set()
+        self.essais = {}                  # clé illisible -> nombre d'essais (le bureau l'ouvre peut-être)
         self.arret = threading.Event()
 
     @property
@@ -125,8 +127,16 @@ class SurveillanceCle(threading.Thread):
         nouvelles = {}
         for partition in sorted(branchees - self.vues):
             nouvelles.setdefault(partition.name.split("-part")[0], []).append(partition)
+        en_attente = set()
         for nom_cle, partitions in nouvelles.items():
             prof = next((p for p in map(lire, partitions) if p), None)
+            if not prof and self.essais.get(nom_cle, 0) < ESSAIS_CLE - 1:
+                # Juste après le branchement, le bureau du Raspberry ouvre souvent la clé
+                # en même temps que nous : on réessaie à la seconde suivante
+                self.essais[nom_cle] = self.essais.get(nom_cle, 0) + 1
+                en_attente.update(partitions)
+                continue
+            self.essais.pop(nom_cle, None)
             if prof:
                 self.prof = prof
                 if self.stockage:
@@ -139,7 +149,7 @@ class SurveillanceCle(threading.Thread):
             else:
                 log.warning("Clé USB %s sans fichier prof.json valide à la racine : ignorée", nom_cle)
                 self.signaux.erreur()
-        self.vues = branchees
+        self.vues = branchees - en_attente
 
     def run(self):
         while not self.arret.wait(self.intervalle):
