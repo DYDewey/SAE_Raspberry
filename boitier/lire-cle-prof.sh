@@ -23,8 +23,18 @@ done
 
 # ... et pas le disque du système (Pi démarré sur un disque USB)
 DISQUE=$(echo "$PERIPH" | sed 's/[0-9]*$//')
-if findmnt -rno SOURCE | grep -q "^/dev/$DISQUE"; then
-    echo "disque déjà monté (système ?) : $PERIPH" >&2; exit 2
+for systeme in / /boot /boot/firmware; do
+    if findmnt -rno SOURCE "$systeme" 2>/dev/null | grep -q "^/dev/$DISQUE"; then
+        echo "disque du système : $PERIPH" >&2; exit 2
+    fi
+done
+
+# Clé déjà ouverte par le bureau du Raspberry (montage automatique dans /media) :
+# on lit simplement le fichier là où elle est
+DEJA=$(findmnt -rno TARGET "/dev/$PERIPH" 2>/dev/null | head -n 1 || true)
+if [ -n "$DEJA" ]; then
+    head -c 4096 "$DEJA/prof.json"
+    exit 0
 fi
 
 mkdir -p "$POINT"

@@ -120,8 +120,13 @@ class SurveillanceCle(threading.Thread):
             log.info("Clé USB retirée : le boîtier reste au prof %s",
                      self.prof["nom"] if self.prof else "attitré")
             self.signaux.cle_retiree()
-        for cle in sorted(branchees - self.vues):
-            prof = lire(cle)
+        # Une clé peut avoir plusieurs partitions : on cherche prof.json sur chacune,
+        # et une seule LED (verte ou rouge) par clé
+        nouvelles = {}
+        for partition in sorted(branchees - self.vues):
+            nouvelles.setdefault(partition.name.split("-part")[0], []).append(partition)
+        for nom_cle, partitions in nouvelles.items():
+            prof = next((p for p in map(lire, partitions) if p), None)
             if prof:
                 self.prof = prof
                 if self.stockage:
@@ -129,7 +134,7 @@ class SurveillanceCle(threading.Thread):
                 log.info("Clé USB de %s branchée : les bips vont maintenant à ses cours", prof["nom"])
                 self.signaux.cle_lue()
             else:
-                log.warning("Clé USB %s sans fichier prof.json valide : ignorée", cle.name)
+                log.warning("Clé USB %s sans fichier prof.json valide à la racine : ignorée", nom_cle)
                 self.signaux.erreur()
         self.vues = branchees
 
