@@ -5,7 +5,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
     <div>
         <h1 class="h3 titre-page">Professeurs</h1>
-        <div class="sous-titre">{{ professeurs | length }} professeur(s) · importés automatiquement depuis l'emploi du temps · <i class="bi bi-key"></i> pour créer le compte d'un prof (il verra ses cours et pourra valider ses étudiants)</div>
+        <div class="sous-titre">{{ professeurs | length }} professeur(s) · importés automatiquement depuis l'emploi du temps · <i class="bi bi-key"></i> pour créer le compte d'un prof (il verra ses cours et pourra valider ses étudiants) · <i class="bi bi-usb-drive"></i> pour sa clé USB de boîtier</div>
     </div>
 </div>
 
@@ -36,6 +36,10 @@
                             <td class="text-end text-nowrap">
                                 <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#compte-{{ p.id }}"
                                         title="{{ 'Modifier le compte' if p.identifiant else 'Créer un compte' }}"><i class="bi bi-key"></i></button>
+                                <form action="/admin/professeurs/{{ p.id }}/cle-usb" method="post" class="d-inline"
+                                      data-confirmer="Générer le fichier prof.json de {{ p.prenom }} {{ p.nom }} ? {% if p.jeton_cle %}Son ancienne clé USB ne fonctionnera plus.{% else %}Copiez-le à la racine de sa clé USB.{% endif %}">
+                                    <button class="btn btn-sm btn-outline-secondary" title="Clé USB du boîtier{{ ' (déjà générée)' if p.jeton_cle else '' }}"><i class="bi bi-usb-drive{{ '-fill' if p.jeton_cle else '' }}"></i></button>
+                                </form>
                                 <form action="/admin/professeurs/{{ p.id }}/supprimer" method="post" class="d-inline"
                                       data-confirmer="Supprimer {{ p.prenom }} {{ p.nom }} et tous ses cours de l'emploi du temps ?">
                                     <button class="btn btn-sm btn-outline-danger" title="Supprimer"><i class="bi bi-trash"></i></button>

@@ -142,6 +142,15 @@ class Signaux:
         """LED rouge 2 secondes + 2 bips courts."""
         self._signal(config.PIN_LED_ROUGE, 2, 0.1, duree_led=2.0)
 
+    def cle_lue(self):
+        """Clé USB du prof reconnue : verte 1,5 s + 3 bips courts."""
+        self._signal(config.PIN_LED_VERTE, 3, 0.05, duree_led=1.5)
+
+    def cle_retiree(self):
+        """Clé USB retirée (le prof de la clé reste actif) : 1 bip long."""
+        with self.verrou:
+            self._bips(1, 0.4)
+
     def fermer(self):
         self.arret.set()
         time.sleep(0.2)
@@ -178,6 +187,12 @@ class SignauxSimules(Signaux):
 
     def erreur(self):
         print("[LED] ROUGE 2 s + 2 bips courts : erreur")
+
+    def cle_lue(self):
+        print("[LED] VERTE 1,5 s + 3 bips : clé USB du prof reconnue")
+
+    def cle_retiree(self):
+        print("[buzzer] 1 bip long : clé USB retirée, le prof reste actif")
 
     def fermer(self):
         pass

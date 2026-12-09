@@ -20,6 +20,11 @@ class Stockage:
                     timestamp TEXT NOT NULL,            -- ISO 8601 en UTC
                     synced    INTEGER NOT NULL DEFAULT 0
                 )""")
+            # Prof de la clé USB branchée au moment du bip (ajouté après coup : migration)
+            colonnes = {c[1] for c in self.conn.execute("PRAGMA table_info(pointages)")}
+            if "id_prof" not in colonnes:
+                self.conn.execute("ALTER TABLE pointages ADD COLUMN id_prof INTEGER")
+                self.conn.execute("ALTER TABLE pointages ADD COLUMN jeton_cle TEXT")
             self.conn.execute("CREATE INDEX IF NOT EXISTS idx_synced ON pointages(synced)")
             # Copie locale des cartes associées à un étudiant (envoyée par le serveur à chaque synchro)
             self.conn.execute("CREATE TABLE IF NOT EXISTS cartes_connues (nfc_uid TEXT PRIMARY KEY)")
@@ -29,18 +34,32 @@ class Stockage:
                 "SELECT 1 FROM infos WHERE cle = 'cartes_recues'").fetchone() is not None
             self.cartes = {u for (u,) in self.conn.execute("SELECT nfc_uid FROM cartes_connues")}
 
-    def ajouter(self, nfc_uid: str) -> dict:
-        """Enregistre un bip (UUID v4 + heure UTC) avec synced = 0."""
+    def ajouter(self, nfc_uid: str, cle: dict | None = None) -> dict:
+        """Enregistre un bip (UUID v4 + heure UTC) avec synced = 0.
+        cle : {"id_prof", "jeton_cle"} si la clé USB d'un prof est branchée."""
         pointage = {
             "uuid": str(uuid.uuid4()),
             "nfc_uid": nfc_uid,
             "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            **(cle or {}),
         }
         with self.verrou:
-            self.conn.execute("INSERT INTO pointages (uuid, nfc_uid, timestamp) VALUES (?, ?, ?)",
-                              (pointage["uuid"], pointage["nfc_uid"], pointage["timestamp"]))
+            self.conn.execute("INSERT INTO pointages (uuid, nfc_uid, timestamp, id_prof, jeton_cle) "
+                              "VALUES (?, ?, ?, ?, ?)",
+                              (pointage["uuid"], pointage["nfc_uid"], pointage["timestamp"],
+                               pointage.get("id_prof"), pointage.get("jeton_cle")))
             self.conn.commit()
         return pointage
+
+    def lire_info(self, cle: str):
+        with self.verrou:
+            ligne = self.conn.execute("SELECT valeur FROM infos WHERE cle = ?", (cle,)).fetchone()
+        return ligne[0] if ligne else None
+
+    def ecrire_info(self, cle: str, valeur: str):
+        with self.verrou:
+            self.conn.execute("INSERT OR REPLACE INTO infos (cle, valeur) VALUES (?, ?)", (cle, valeur))
+            self.conn.commit()
 
     def remplacer_cartes(self, uids: list):
         """Remplace la liste locale des cartes connues (seulement si elle a changé)."""
@@ -64,9 +83,15 @@ class Stockage:
     def a_envoyer(self, limite: int) -> list:
         with self.verrou:
             lignes = self.conn.execute(
-                "SELECT uuid, nfc_uid, timestamp FROM pointages WHERE synced = 0 ORDER BY timestamp LIMIT ?",
-                (limite,)).fetchall()
-        return [{"uuid": u, "nfc_uid": n, "timestamp": t} for u, n, t in lignes]
+                "SELECT uuid, nfc_uid, timestamp, id_prof, jeton_cle FROM pointages "
+                "WHERE synced = 0 ORDER BY timestamp LIMIT ?", (limite,)).fetchall()
+        lot = []
+        for u, n, t, prof, jeton in lignes:
+            p = {"uuid": u, "nfc_uid": n, "timestamp": t}
+            if prof:
+                p.update(id_prof=prof, jeton_cle=jeton)
+            lot.append(p)
+        return lot
 
     def marquer_envoyes(self, uuids: list):
         if not uuids:

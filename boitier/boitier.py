@@ -73,6 +73,7 @@ def main():
     import config
     from stockage import Stockage
     from synchro import Synchro
+    from cle_usb import SurveillanceCle
     if not config.CHEMIN_ENV.exists():
         sys.exit(f"Fichier de configuration introuvable : {config.CHEMIN_ENV}")
 
@@ -93,6 +94,7 @@ def main():
     stockage = Stockage(config.BASE_LOCALE)
     synchro = Synchro(stockage, au_changement_etat=signaux.etat_reseau, signaux=signaux)
     anti_rebond = AntiRebond(config.ANTI_REBOND_S)
+    cle = SurveillanceCle(signaux, stockage)
 
     # Arrêt propre quand systemd arrête le service (SIGTERM)
     def arreter(*_):
@@ -101,6 +103,7 @@ def main():
 
     signaux.demarrage()
     synchro.start()
+    cle.start()
     log.info("Boîtier %s prêt. Serveur : %s. %d pointage(s) en attente d'envoi.",
              config.DEVICE_ID, config.SERVEUR_URL, stockage.nb_en_attente())
 
@@ -139,7 +142,7 @@ def main():
                 continue
 
             try:
-                pointage = stockage.ajouter(uid)
+                pointage = stockage.ajouter(uid, cle.champs_pointage())
             except Exception:
                 log.exception("Impossible d'écrire le pointage dans la base locale")
                 signaux.erreur()
@@ -165,6 +168,7 @@ def main():
     except KeyboardInterrupt:
         log.info("Arrêt demandé")
     finally:
+        cle.arreter()
         synchro.arreter()
         signaux.fermer()
         log.info("Boîtier arrêté. %d pointage(s) restent à envoyer.", stockage.nb_en_attente())

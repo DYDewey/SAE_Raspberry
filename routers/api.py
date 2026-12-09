@@ -19,12 +19,27 @@ class PointageIn(BaseModel):
     uuid: str
     nfc_uid: str
     timestamp: str          # ISO 8601 en UTC, ex : "2026-10-07T11:20:00Z"
+    # Clé USB du prof branchée au moment du bip (prof.json) : facultatif
+    id_prof: int | None = None
+    jeton_cle: str | None = None
 
 
 class SyncIn(BaseModel):
     device_id: str
     batch: list[PointageIn] = []
     connexion: bool = False  # True au premier contact après un démarrage ou une coupure réseau
+
+
+def prof_de_la_cle(db: Session, id_prof, jeton, cache: dict):
+    """Renvoie id_prof si le jeton de la clé USB est le bon, sinon None
+    (clé regénérée, fausse clé...) : le bip est alors rattaché comme avant."""
+    if not id_prof or not jeton:
+        return None
+    if id_prof not in cache:
+        prof = db.get(models.ProfesseurDB, id_prof)
+        cache[id_prof] = prof.jeton_cle if prof else None
+    attendu = cache[id_prof]
+    return id_prof if attendu and secrets.compare_digest(jeton, attendu) else None
 
 
 @router.get("/status")
@@ -54,6 +69,7 @@ def synchroniser(payload: SyncIn, authorization: str = Header(None), db: Session
     # le signal d'enrôlement (LED bleue) au lieu du rouge "carte inconnue"
     enrolement = scan.en_attente(boitier.device_id)
     confirmes, rejetes = [], []
+    jetons = {}                                  # jeton de clé par prof, lu une fois par lot
     for item in payload.batch:
         if db.get(models.PointageDB, item.uuid):
             confirmes.append(item.uuid)          # déjà reçu (idempotence)
@@ -66,10 +82,11 @@ def synchroniser(payload: SyncIn, authorization: str = Header(None), db: Session
             continue
 
         uid = normaliser_uid(item.nfc_uid)
-        seance = trouver_seance(db, boitier, uid, t)
+        id_prof = prof_de_la_cle(db, item.id_prof, item.jeton_cle, jetons)
+        seance = trouver_seance(db, boitier, uid, t, id_prof)
         db.add(models.PointageDB(
             uuid=item.uuid, nfc_uid=uid, device_id=boitier.device_id, timestamp=t,
-            id_seance=seance.id if seance else None, recu_le=recu_le,
+            id_seance=seance.id if seance else None, recu_le=recu_le, id_prof=id_prof,
         ))
         db.flush()                               # repère un uuid présent deux fois dans le lot
         confirmes.append(item.uuid)

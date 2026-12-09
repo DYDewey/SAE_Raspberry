@@ -36,6 +36,12 @@ ECHEC_LECTURE_S = float(os.getenv("ECHEC_LECTURE_S", "1"))
 # 0 = pas de contrôle : à mettre sur le boîtier d'accueil, qui sert à enregistrer les nouvelles cartes
 CONTROLE_CARTES = os.getenv("CONTROLE_CARTES", "1") == "1"
 
+# --- Clé USB du prof (cle_usb.py) ---
+# Script (installé par installer.sh) qui monte la clé en lecture seule et affiche prof.json
+CLE_USB_LECTEUR = os.getenv("CLE_USB_LECTEUR", "/usr/local/bin/lire-cle-prof")
+# Tests sur PC : un dossier qui joue le rôle de la clé (prof.json dedans = clé branchée)
+CLE_USB_SIMULEE = os.getenv("CLE_USB_SIMULEE", "")
+
 # --- Base locale ---
 # Une base par boîtier : les bips gardés hors ligne partent avec le bon DEVICE_ID
 BASE_LOCALE = os.getenv("BASE_LOCALE", str(

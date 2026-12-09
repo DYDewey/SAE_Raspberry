@@ -7,12 +7,13 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**Résultat au 09/11/2026 : 53 tests, 53 réussis (≈ 24 s).**
+**Résultat au 09/12/2026 : 63 tests, 63 réussis (≈ 18 s).**
 
-## API de synchronisation — `tests/test_api_sync.py` (10)
+## API de synchronisation — `tests/test_api_sync.py` (11)
 
 | Test | Ce qui est vérifié |
 |---|---|
+| `test_token_invalide_refuse_et_rien_enregistre` | mauvais token → 401 et aucun bip enregistré |
 | `test_boitier_inconnu_refuse` | boîtier inconnu ou mauvais token → 401 |
 | `test_pointages_enregistres_et_rattaches_au_cours` | un bip est enregistré et rattaché au bon cours |
 | `test_uid_normalise` | `10:d6:5d:56` devient `10D65D56` |
@@ -92,7 +93,7 @@ python -m pytest
 | Justificatif ajouté puis supprimé dans le navigateur (vraie base PostgreSQL) | OK : badges « Justifiée » sur la fiche, « dont 4 justifiées » sur la page Absences |
 | Import de la vraie liste de la scolarité (173 étudiants), puis réimport simulé | OK : 173 ajoutés, réimport = 0 ajout, 0 modification |
 
-À compléter avec les essais sur le vrai Raspberry Pi (voir `performances.md`).
+Essais sur le vrai Raspberry Pi (débit, hors ligne, 5 boîtiers en parallèle) : voir `performances.md`.
 
 ## Menu Aide (tutoriels) — `tests/test_aide.py` (5)
 
@@ -104,7 +105,7 @@ python -m pytest
 | `test_tuto_inconnu` | tuto inexistant → 404 |
 | `test_lien_aide_dans_le_menu` | le lien Aide est dans le menu |
 
-## Feuille d'émargement — `tests/test_emargement_appel.py` (2)
+## Feuille d'émargement — `tests/test_emargement_appel.py` (3)
 
 Bug trouvé en faisant les captures des tutos : le bandeau « Pas d'appel » s'affichait sur tous les cours passés.
 
@@ -112,3 +113,18 @@ Bug trouvé en faisant les captures des tutos : le bandeau « Pas d'appel » s'a
 |---|---|
 | `test_pas_de_bandeau_quand_des_etudiants_ont_badge` | cours avec badges : pas de bandeau (page et panneau) |
 | `test_bandeau_quand_personne_n_a_badge` | cours sans aucun badge : le bandeau s'affiche |
+| `test_tous_presents_garde_les_badges_et_corrections` | « Tous présents » : les non-badgés passent Présent, les badges et corrections déjà faits ne changent pas |
+
+## Clé USB du prof — `tests/test_cle_usb.py` (9)
+
+| Test | Ce qui est vérifié |
+|---|---|
+| `test_cle_du_prof_rattache_a_son_cours` | clé d'un autre prof sur un boîtier : le bip va au cours du prof de la clé |
+| `test_mauvais_jeton_ignore` | jeton faux ou ancien : clé ignorée, repli sur le prof attitré du boîtier |
+| `test_sans_cle_comportement_inchange` | sans clé : rattachement comme avant |
+| `test_recalcul_garde_le_prof_de_la_cle` | changer le prof du boîtier ne déplace pas les bips faits avec une clé |
+| `test_admin_telecharge_prof_json` | téléchargement de `prof.json` ; le regénérer invalide l'ancienne clé |
+| `test_boitier_hors_ligne_puis_synchro_avec_cle` | bips hors ligne clé branchée puis retirée : tous rattachés au prof de la clé au retour du réseau |
+| `test_prof_garde_apres_retrait_et_redemarrage` | clé retirée ou boîtier redémarré : le prof reste ; une autre clé le remplace |
+| `test_prof_json_invalide_refuse` | `prof.json` mal formé : LED rouge, clé ignorée |
+| `test_ancienne_base_locale_migree` | base locale d'un boîtier déjà en service : migrée sans perdre les bips en attente |

@@ -47,6 +47,11 @@
     {% call etape(2, "Mot de passe oublié") %}
         <p>Même bouton <i class="bi bi-key"></i> : saisissez un nouveau mot de passe (laisser vide = inchangé). {{ bouton("Retirer l'accès") }} supprime le compte sans toucher à ses cours.</p>
     {% endcall %}
+    {% call etape(3, "Préparer la clé USB d'un professeur") %}
+        <p>Cliquez sur <i class="bi bi-usb-drive"></i> : le fichier <strong>prof.json</strong> se télécharge. Copiez-le à la racine d'une clé USB et remettez-la au professeur.
+           Il la branche quelques secondes sur n'importe quel boîtier (LED verte + 3 bips) puis la retire : les badges suivants sont rattachés à <strong>ses</strong> cours, jusqu'à ce qu'une autre clé soit branchée.
+           Clé perdue : cliquez à nouveau sur <i class="bi bi-usb-drive-fill"></i>, l'ancienne clé ne fonctionne plus.</p>
+    {% endcall %}
     {% call encadre("attention", "Supprimer un professeur") %}
         <p>La corbeille supprime le professeur <strong>et tous ses cours</strong> de l'emploi du temps. À réserver aux erreurs d'import.</p>
     {% endcall %}

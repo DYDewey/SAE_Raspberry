@@ -47,6 +47,17 @@ if ! grep -q "^gpio=22=op,dh" "$CONFIG"; then
     printf '\n# Boitier de pointage : LED rouge (GPIO 22) allumee pendant le boot\ngpio=22=op,dh\n' | sudo tee -a "$CONFIG" >/dev/null
 fi
 
+echo "== Clé USB du prof : seul lire-cle-prof est autorisé sans mot de passe"
+# Copie appartenant à root : le compte du boîtier ne peut pas la modifier
+sudo install -o root -g root -m 0755 lire-cle-prof.sh /usr/local/bin/lire-cle-prof
+REGLE=/etc/sudoers.d/pointage-cle-usb
+printf '%s ALL=(root) NOPASSWD: /usr/local/bin/lire-cle-prof\n' "$UTILISATEUR" \
+    | sudo tee "$REGLE.tmp" >/dev/null
+if sudo visudo -cf "$REGLE.tmp" >/dev/null; then
+    sudo install -m 0440 "$REGLE.tmp" "$REGLE"
+fi
+sudo rm -f "$REGLE.tmp"
+
 echo "== Service au démarrage ($SERVICE)"
 sed -e "s#/home/pi/boitier#$DOSSIER#g" -e "s#User=pi#User=$UTILISATEUR#" pointage-boitier.service \
     | sudo tee "/etc/systemd/system/$SERVICE.service" >/dev/null

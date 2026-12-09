@@ -32,6 +32,8 @@ badge -> lecteur RC522 -> UID (hexa) -> SQLite locale (synced = 0) -> LED verte 
 | LED rouge qui clignote 3 s | le script s'est arrêté sur une erreur ; systemd le relance (5 plantages en 5 min : le Pi redémarre) |
 | LED verte qui clignote 2 fois + 2 bips très courts | badge déjà pris en compte il y a moins d'1 minute |
 | LED verte + bleue 1,5 s + 1 bip | nouvelle carte enregistrée pendant un « Scanner la carte » |
+| LED verte 1,5 s + 3 bips courts | clé USB d'un prof reconnue |
+| 1 bip long | clé USB retirée (le prof de la clé reste actif) |
 
 * **Carte inconnue :** à chaque synchro, le serveur envoie la liste des cartes associées à un étudiant ; le boîtier la garde en local (elle marche donc hors ligne). Le bip d'une carte inconnue est quand même enregistré, pour pouvoir l'attribuer ensuite. Sur le boîtier d'accueil, mettre `CONTROLE_CARTES=0` : il sert justement à enregistrer des cartes nouvelles.
 * **Carte mal lue :** un échec isolé est réessayé en silence ; la LED rouge s'allume si la carte reste mal lue 1 s d'affilée (`ECHEC_LECTURE_S`). Pour tester : poser deux cartes l'une sur l'autre, ou taper `!` en mode `--simulation`.
@@ -71,6 +73,20 @@ venv/bin/python boitier.py --config .env.accueil
 
 Chaque configuration a sa propre base locale (`pointages_RPI-ACCUEIL.db`) : les bips gardés hors ligne partent toujours avec le bon identifiant de boîtier.
 
+## Clé USB du prof
+
+Chaque prof peut avoir une clé USB : il la branche quelques secondes sur **n'importe quel** boîtier, et les bips suivants sont rattachés à **ses** cours (et non à ceux du prof attitré du boîtier).
+
+1. Sur le site : **Professeurs** > bouton <kbd>clé USB</kbd> du prof > télécharger `prof.json`.
+2. Copier `prof.json` à la racine d'une clé USB (FAT32 ou exFAT).
+3. Le prof branche la clé en arrivant : LED verte + 3 bips. Il peut la retirer aussitôt (1 bip long) : **le boîtier reste à son nom** jusqu'à ce qu'une autre clé soit branchée, même après un redémarrage.
+
+* **Aucun programme n'est lancé depuis la clé** : le boîtier lit seulement `prof.json` (montage en lecture seule, démonté aussitôt). Une clé piégée ne peut donc rien exécuter.
+* **Le jeton est vérifié par le serveur.** Regénérer `prof.json` invalide l'ancienne clé (clé perdue). Une fausse clé est ignorée : les bips vont au prof attitré.
+* **Hors ligne :** le prof de la clé est enregistré avec chaque bip dans la base locale ; il part avec le bip au retour du réseau.
+* `installer.sh` installe `lire-cle-prof.sh` (propriété de root) : c'est la seule commande que le boîtier peut lancer en `sudo`. Elle refuse tout ce qui n'est pas une clé USB (le disque système est exclu), monte en lecture seule sans exécution possible et démonte aussitôt.
+* Test sur PC : `CLE_USB_SIMULEE=C:/chemin/dossier` dans le `.env` ; mettre un `prof.json` dans ce dossier = clé branchée.
+
 ## Tester sans Raspberry Pi
 
 ```bash
@@ -87,6 +103,7 @@ Les UID se tapent au clavier et les LED s'affichent dans la console.
 | `materiel.py` | lecteur NFC, LED, buzzer (+ versions simulées) |
 | `stockage.py` | base SQLite locale |
 | `synchro.py` | envoi au serveur, gestion du hors-ligne |
+| `cle_usb.py`, `lire-cle-prof.sh` | détection de la clé USB du prof et lecture de `prof.json` |
 | `decouverte.py` | recherche du serveur sur le réseau quand son adresse a changé |
 | `config.py` | paramètres (`.env`) et câblage |
 | `installer.sh`, `pointage-boitier.service` | installation et démarrage automatique |

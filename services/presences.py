@@ -31,9 +31,10 @@ def est_sae(libelle: str) -> bool:
     return bool(re.search(MOTIF_SAE, libelle or "", re.IGNORECASE))
 
 
-def trouver_seance(db: Session, boitier, nfc_uid: str, t: datetime):
+def trouver_seance(db: Session, boitier, nfc_uid: str, t: datetime, id_prof: int | None = None):
     """Retrouve la séance d'un pointage : boîtier -> prof (ou salle en repli)
     + heure du bip -> séance de l'EDT qui couvre cette heure.
+    Clé USB d'un prof branchée (id_prof) : ses cours passent avant tout le reste.
     Boîtier en mode SAE : séance de SAE du groupe de l'étudiant à cette heure."""
     if boitier is None:
         return None
@@ -54,7 +55,9 @@ def trouver_seance(db: Session, boitier, nfc_uid: str, t: datetime):
             models.GroupeDB.id.in_({s.id_groupe for s in seances})).all()}
 
     candidates = []
-    if boitier.mode_sae and noms_etudiant:
+    if id_prof:
+        candidates = fenetre.filter(models.SeanceDB.id_prof == id_prof).all()
+    if not candidates and boitier.mode_sae and noms_etudiant:
         # Toutes les SAE de l'IUT à cette heure, puis seulement celles de sa classe
         libelles = {e.id: e.libelle for e in db.query(models.EnseignementDB).all()}
         sae = [s for s in fenetre.all() if est_sae(libelles.get(s.id_enseignement))]
@@ -87,7 +90,7 @@ def rattacher_pointages(db: Session, debut: datetime, fin: datetime) -> int:
         models.PointageDB.timestamp < fin,
     ).all()
     for p in pointages:
-        seance = trouver_seance(db, boitiers.get(p.device_id), p.nfc_uid, p.timestamp)
+        seance = trouver_seance(db, boitiers.get(p.device_id), p.nfc_uid, p.timestamp, p.id_prof)
         p.id_seance = seance.id if seance else None
     db.commit()
     return len(pointages)

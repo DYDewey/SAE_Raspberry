@@ -40,6 +40,9 @@ class ProfesseurDB(Base):
     # Compte de connexion (facultatif) : le prof voit et valide ses propres cours
     identifiant = Column(String(64), unique=True, nullable=True)
     mot_de_passe = Column(String(255), nullable=True)          # haché (services/comptes.py)
+    # Clé USB du prof : branchée sur un boîtier, ses bips sont rattachés à SES cours.
+    # Jeton secret recopié dans prof.json sur la clé (regénérer = l'ancienne clé ne marche plus)
+    jeton_cle = Column(String(64), nullable=True)
 
 class EtudiantDB(Base):
     __tablename__ = "etudiants"
@@ -89,6 +92,8 @@ class PointageDB(Base):
     timestamp = Column(DateTime, nullable=False, index=True)   # heure de Paris
     id_seance = Column(Integer, nullable=True, index=True)
     recu_le = Column(DateTime, nullable=True)                  # heure de réception serveur
+    # Prof dont la clé USB était branchée sur le boîtier au moment du bip (sinon NULL)
+    id_prof = Column(Integer, nullable=True)
 
 class PresenceManuelleDB(Base):
     """Statut saisi à la main par le prof (boîtier en panne, oubli de carte...).
@@ -160,6 +165,11 @@ def migrer_schema(engine):
                                   "ON professeurs (identifiant)"))
             if "mot_de_passe" not in colonnes:
                 conn.execute(text("ALTER TABLE professeurs ADD COLUMN mot_de_passe VARCHAR(255)"))
+            if "jeton_cle" not in colonnes:
+                conn.execute(text("ALTER TABLE professeurs ADD COLUMN jeton_cle VARCHAR(64)"))
+    if insp.has_table("pointages") and "id_prof" not in {c["name"] for c in insp.get_columns("pointages")}:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE pointages ADD COLUMN id_prof INTEGER"))
     if engine.dialect.name != "postgresql":
         return
     with engine.begin() as conn:

@@ -1,6 +1,9 @@
 """Professeurs."""
+import json
+import secrets
+
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -62,6 +65,21 @@ def definir_compte(prof_id: int, request: Request, identifiant: str = Form(...),
         db.commit()
         flash(request, f"Compte de {prof.prenom} {prof.nom} enregistré : identifiant « {identifiant} ».")
     return RedirectResponse(url="/admin/professeurs", status_code=303)
+
+
+@router.post("/professeurs/{prof_id}/cle-usb")
+def cle_usb(prof_id: int, db: Session = Depends(get_db)):
+    """Télécharge le fichier prof.json à copier à la racine de la clé USB du prof.
+    Un nouveau jeton est tiré à chaque fois : l'ancienne clé ne marche plus."""
+    prof = db.get(models.ProfesseurDB, prof_id)
+    if not prof:
+        return RedirectResponse(url="/admin/professeurs", status_code=303)
+    prof.jeton_cle = secrets.token_hex(16)
+    db.commit()
+    contenu = json.dumps({"id_prof": prof.id, "nom": f"{prof.prenom} {prof.nom}", "jeton": prof.jeton_cle},
+                         ensure_ascii=False, indent=2)
+    return Response(contenu, media_type="application/json",
+                    headers={"Content-Disposition": 'attachment; filename="prof.json"'})
 
 
 @router.post("/professeurs/{prof_id}/compte/supprimer")
