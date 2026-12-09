@@ -258,11 +258,41 @@ def test_boitier_cle_sae_et_secretaire(tmp_path, monkeypatch):
     assert surveillance.secretaire
 
 
-def test_configuration_affiche_la_cle_active(client, db, iut):
+def test_la_cle_regle_le_boitier(client, db, iut):
+    """Clé d'un prof : ce prof, ni SAE ni accueil. Secrétariat : accueil. SAE : mode SAE."""
+    connecter_admin(client)
+    prof2 = prof2_avec_cle(db, iut)
+    sec = secretaire(db)
+    jeton_sae = json.loads(client.post("/admin/configuration/cle-sae").text)["jeton"]
+
+    def etat():
+        db.expire_all()
+        b = db.get(models.BoitierDB, "RPI-001")
+        return b.id_prof, b.accueil, b.mode_sae
+
+    sync(client, cle={"mode": "sae", "jeton": jeton_sae})
+    assert etat()[1:] == (False, True)
+    sync(client, cle={"id_prof": sec.id, "jeton": "cle-flo"})
+    assert etat() == (sec.id, True, False)
+    sync(client, cle={"id_prof": prof2.id, "jeton": "cle-anne"})
+    assert etat() == (prof2.id, False, False)
+    assert "réglé par clé USB" in client.get("/admin/configuration").text
+
+
+def test_reglage_manuel_pas_ecrase_par_la_meme_cle(client, db, iut):
     connecter_admin(client)
     prof2 = prof2_avec_cle(db, iut)
     sync(client, cle={"id_prof": prof2.id, "jeton": "cle-anne"})
-    assert "Clé de Anne Durand" in client.get("/admin/configuration").text
-    jeton = json.loads(client.post("/admin/configuration/cle-sae").text)["jeton"]
-    sync(client, cle={"mode": "sae", "jeton": jeton})
-    assert "Clé SAE" in client.get("/admin/configuration").text
+    client.post("/admin/configuration/boitiers/RPI-001/modifier", data={"id_prof": "", "mode_sae": "1"})
+    sync(client, cle={"id_prof": prof2.id, "jeton": "cle-anne"})          # même clé : rien ne change
+    db.expire_all()
+    b = db.get(models.BoitierDB, "RPI-001")
+    assert (b.id_prof, b.mode_sae) == (None, True)
+
+
+def test_fausse_cle_ne_change_rien(client, db, iut):
+    prof1_id = iut["cours1"].id_prof
+    prof2 = prof2_avec_cle(db, iut)
+    sync(client, cle={"id_prof": prof2.id, "jeton": "faux"})
+    db.expire_all()
+    assert db.get(models.BoitierDB, "RPI-001").id_prof == prof1_id

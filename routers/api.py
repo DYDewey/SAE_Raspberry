@@ -59,6 +59,26 @@ def cle_sae_valide(db: Session, mode, jeton) -> bool:
     return bool(cle and secrets.compare_digest(jeton, cle.jeton))
 
 
+def appliquer_cle(db: Session, boitier, id_prof_cle, cle_sae: bool):
+    """Nouvelle clé USB détectée sur le boîtier : elle règle le boîtier comme dans
+    Configuration (seulement au changement de clé : un réglage fait ensuite à la main
+    dans le site n'est pas écrasé à chaque synchro).
+    - clé d'un prof : ce prof, ni SAE ni accueil ;
+    - clé du secrétariat : ce prof + accueil (enregistrement des cartes) ;
+    - clé SAE : mode SAE, pas accueil."""
+    boitier.id_prof_cle, boitier.cle_sae = id_prof_cle, cle_sae
+    if id_prof_cle:
+        prof = db.get(models.ProfesseurDB, id_prof_cle)
+        boitier.id_prof = id_prof_cle
+        boitier.accueil = bool(prof.secretaire)
+        boitier.mode_sae = False
+        print(f"Boîtier {boitier.device_id} : clé de {prof.prenom} {prof.nom}"
+              f"{' (secrétariat)' if prof.secretaire else ''}.")
+    elif cle_sae:
+        boitier.mode_sae, boitier.accueil = True, False
+        print(f"Boîtier {boitier.device_id} : clé SAE.")
+
+
 @router.get("/status")
 def statut():
     return {"status": "ok", "server_time_utc": datetime.now(timezone.utc).isoformat()}
@@ -87,9 +107,10 @@ def synchroniser(payload: SyncIn, authorization: str = Header(None), db: Session
     enrolement = scan.en_attente(boitier.device_id)
     confirmes, rejetes = [], []
     jetons = {}                                  # jeton de clé par prof, lu une fois par lot
-    boitier.id_prof_cle = prof_de_la_cle(db, payload.cle.id_prof, payload.cle.jeton, jetons) \
-        if payload.cle else None
-    boitier.cle_sae = bool(payload.cle and cle_sae_valide(db, payload.cle.mode, payload.cle.jeton))
+    id_prof_cle = prof_de_la_cle(db, payload.cle.id_prof, payload.cle.jeton, jetons) if payload.cle else None
+    cle_sae = bool(payload.cle and cle_sae_valide(db, payload.cle.mode, payload.cle.jeton))
+    if (id_prof_cle, cle_sae) != (boitier.id_prof_cle, bool(boitier.cle_sae)):
+        appliquer_cle(db, boitier, id_prof_cle, cle_sae)
     for item in payload.batch:
         if db.get(models.PointageDB, item.uuid):
             confirmes.append(item.uuid)          # déjà reçu (idempotence)

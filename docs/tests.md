@@ -7,7 +7,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**Résultat au 09/12/2026 : 69 tests, 69 réussis (≈ 25 s).**
+**Résultat au 09/12/2026 : 72 tests, 72 réussis (≈ 15 s).**
 
 ## API de synchronisation — `tests/test_api_sync.py` (11)
 
@@ -115,7 +115,7 @@ Bug trouvé en faisant les captures des tutos : le bandeau « Pas d'appel » s'a
 | `test_bandeau_quand_personne_n_a_badge` | cours sans aucun badge : le bandeau s'affiche |
 | `test_tous_presents_garde_les_badges_et_corrections` | « Tous présents » : les non-badgés passent Présent, les badges et corrections déjà faits ne changent pas |
 
-## Clé USB du prof, du secrétariat et SAE — `tests/test_cle_usb.py` (15)
+## Clé USB du prof, du secrétariat et SAE — `tests/test_cle_usb.py` (18)
 
 | Test | Ce qui est vérifié |
 |---|---|
@@ -134,3 +134,6 @@ Bug trouvé en faisant les captures des tutos : le bandeau « Pas d'appel » s'a
 | `test_basculer_secretaire_et_prof_json` | bouton Secrétariat ; le `prof.json` généré porte `"secretaire": true` |
 | `test_cle_sae_rattache_a_la_sae_du_groupe` | clé SAE : bip rattaché à la SAE du groupe ; fausse clé SAE : comme avant |
 | `test_boitier_cle_sae_et_secretaire` | côté Pi : la clé SAE part avec les bips, la clé secrétaire est reconnue |
+| `test_la_cle_regle_le_boitier` | clé SAE → SAE coché ; clé secrétariat → ce prof + Accueil ; clé d'un prof → ce prof, rien de coché |
+| `test_reglage_manuel_pas_ecrase_par_la_meme_cle` | un réglage fait à la main n'est pas écrasé tant que la même clé reste annoncée |
+| `test_fausse_cle_ne_change_rien` | mauvais jeton : réglage du boîtier inchangé |
