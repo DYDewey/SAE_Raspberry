@@ -1,6 +1,6 @@
 # Démo de l'oral : fichiers à double-cliquer
 
-Réglages (IP du Raspberry, prof de la clé de démo, boîtier) : `reglages.bat`.
+Réglages (prof de la clé de démo, boîtier) : `reglages.bat`. Le Raspberry est joint par son nom `raspberrypi.local` ; pour une IP, créer `reglages_local.bat` (ignoré par git) avec `set PI=pi@ADRESSE_IP`.
 
 | Fichier | Quand | Ce qu'il fait |
 |---|---|---|

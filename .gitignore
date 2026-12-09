@@ -49,3 +49,6 @@ graphify-out/
 # Clés USB des profs (jetons secrets)
 prof.json
 cles_usb/
+
+# Réglages de démo propres au PC (IP du Raspberry)
+demo_oral/reglages_local.bat
