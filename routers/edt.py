@@ -1,4 +1,5 @@
 """Emploi du temps (grille semaine) et feuilles d'émargement."""
+import re
 import zlib
 from datetime import timedelta
 
@@ -12,7 +13,7 @@ from config import TOLERANCE_RETARD_MIN
 from database import get_db
 from services import ical
 from services.export import XLSX, excel_avec_entete
-from services.groupes import sont_lies
+from services.groupes import sont_lies, td_du_tp
 from services.presences import (ABSENT, PRESENT, RETARD, bloc_de_seance, blocs_avec_appel, construire_blocs, presences_bloc,
                                 resumes_blocs, taux)
 from services.temps import debut_semaine, jour_fr, lire_date, maintenant_paris
@@ -34,10 +35,26 @@ def couleur_cours(code: str):
     return COULEURS[zlib.crc32(code.encode()) % len(COULEURS)]
 
 
+TP = re.compile(r"(BUT\d-TP[A-Z])(-P[A-Z])?$")      # BUT2-TPA, BUT2-TPA-PA
+
+
 def groupes_lies(groupe, tous_les_groupes):
     """Groupes affichés pour une classe : elle-même, ses groupes parents (CM de la
-    promo) et ses sous-groupes (BUT3-TD3 montre BUT3-TD3-APP et BUT3-TD3-PB)."""
-    return [g.id for g in tous_les_groupes if sont_lies(g.nom_groupe, groupe.nom_groupe)]
+    promo) et ses sous-groupes (BUT3-TD3 montre BUT3-TD3-APP et BUT3-TD3-PB).
+    Les TP n'ont pas le nom de leur TD (BUT3-TPA est un TP du BUT3-TD1) :
+    un TP montre aussi les cours de son TD, et un TD les cours de ses TP."""
+    nom = groupe.nom_groupe
+    tp = TP.match(nom)
+    td = td_du_tp(tp.group(1)) if tp else None
+
+    def lie(autre):
+        if sont_lies(autre, nom):
+            return True
+        if td and autre == td:                                   # TP -> cours de son TD
+            return True
+        autre_tp = TP.match(autre)                               # TD -> cours de ses TP
+        return bool(autre_tp and td_du_tp(autre_tp.group(1)) == nom)
+    return [g.id for g in tous_les_groupes if lie(g.nom_groupe)]
 
 
 class CoursAffiche:
