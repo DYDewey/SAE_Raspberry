@@ -48,6 +48,10 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 
 Ouvrir http://localhost:8000 et se connecter avec `ADMIN_USER` / `ADMIN_PASSWORD`.
 
+**Raccourci Windows :** `deployer_serveur.bat` fait tout ça d'un coup (base Docker, environnement Python, attente de la base, lancement du serveur).
+
+**Base de données :** les tables sont créées automatiquement au premier démarrage (`main.py`), et les colonnes ajoutées depuis sont migrées toutes seules (`models.py`). Le script SQL équivalent est dans `base/schema.sql` (13 tables), régénéré par `python -m outils.generer_schema`. Sauvegarde et restauration : voir le README.
+
 > Les boîtiers doivent pouvoir joindre le PC : noter son adresse IP (`ipconfig` sous Windows, `ip a` sous Linux) et autoriser le port 8000 dans le pare-feu.
 
 ## 3. Premier paramétrage dans l'interface

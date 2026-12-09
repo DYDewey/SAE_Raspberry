@@ -42,3 +42,6 @@ backup_*.sql
 
 # Base de démo des tutoriels (outils/demo_tutos.py)
 demo_tutos.db*
+
+# Graphe de code généré (graphify)
+graphify-out/
