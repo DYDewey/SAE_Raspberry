@@ -160,8 +160,10 @@ def main():
             synchro.demander_envoi()
             # Carte associée à aucun étudiant : le bip est gardé (on pourra l'attribuer
             # ensuite depuis l'interface web), mais l'étudiant voit la LED rouge.
-            # Clé du secrétariat active : les cartes inconnues sont justement celles à enregistrer
-            if config.CONTROLE_CARTES and not cle.secretaire and connue is False:
+            # Boîtier d'accueil (réglé dans le site, ou clé du secrétariat si le serveur n'a
+            # pas encore répondu) : les cartes inconnues sont justement celles à enregistrer
+            accueil = synchro.accueil if synchro.accueil is not None else cle.secretaire
+            if config.CONTROLE_CARTES and not accueil and connue is False:
                 log.warning("Badge %s INCONNU : associé à aucun étudiant (bip enregistré)", uid)
                 signaux.erreur()
                 continue

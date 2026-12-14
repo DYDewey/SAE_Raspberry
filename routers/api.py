@@ -79,6 +79,18 @@ def appliquer_cle(db: Session, boitier, id_prof_cle, cle_sae: bool):
         print(f"Boîtier {boitier.device_id} : clé SAE.")
 
 
+def reglages_boitier(db: Session, boitier) -> dict:
+    """Ce que le boîtier doit savoir de sa configuration dans le site.
+    accueil : il sert à enregistrer les cartes (une carte inconnue n'allume pas la LED rouge)."""
+    prof = db.get(models.ProfesseurDB, boitier.id_prof) if boitier.id_prof else None
+    return {
+        "id_prof": boitier.id_prof,
+        "prof": f"{prof.prenom} {prof.nom}".strip() if prof else None,
+        "accueil": bool(boitier.accueil or (prof and prof.secretaire)),
+        "mode_sae": bool(boitier.mode_sae),
+    }
+
+
 @router.get("/status")
 def statut():
     return {"status": "ok", "server_time_utc": datetime.now(timezone.utc).isoformat()}
@@ -125,6 +137,11 @@ def synchroniser(payload: SyncIn, authorization: str = Header(None), db: Session
         uid = normaliser_uid(item.nfc_uid)
         id_prof = prof_de_la_cle(db, item.id_prof, item.jeton_cle, jetons)
         sae = cle_sae_valide(db, item.mode, item.jeton_cle)
+        if (id_prof or sae) and (id_prof, sae) == (id_prof_cle, cle_sae):
+            # Bip fait avec la clé encore branchée : il suit le réglage actuel du boîtier
+            # (Configuration), pour qu'une modification faite dans le site s'applique
+            # tout de suite. Un bip fait hors ligne avec une autre clé garde sa clé.
+            id_prof, sae = None, False
         seance = trouver_seance(db, boitier, uid, t, id_prof, sae)
         db.add(models.PointageDB(
             uuid=item.uuid, nfc_uid=uid, device_id=boitier.device_id, timestamp=t,
@@ -144,4 +161,6 @@ def synchroniser(payload: SyncIn, authorization: str = Header(None), db: Session
         "enrolement": enrolement and bool(payload.batch),
         # Le boîtier garde cette liste en local : une carte absente allume la LED rouge
         "cartes_connues": [uid for (uid,) in db.query(models.CarteDB.nfc_uid).all()],
+        # Réglage actuel (Configuration) : le boîtier l'applique dès la synchro suivante
+        "reglages": reglages_boitier(db, boitier),
     }

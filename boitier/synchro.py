@@ -34,6 +34,7 @@ class Synchro(threading.Thread):
         self.uuids_enrolement = set()        # bips reçus par le serveur pendant un "Scanner la carte"
         self.echecs = 0                      # envois ratés d'affilée (réseau)
         self.derniere_recherche = -PAUSE_RECHERCHE_S
+        self.reglages = None                 # réglage du site (Configuration), à chaque synchro
 
     def demander_envoi(self):
         """Envoi immédiat (appelé après chaque bip) au lieu d'attendre l'intervalle."""
@@ -144,9 +145,26 @@ class Synchro(threading.Thread):
         if lot:
             log.info("%d pointage(s) envoyé(s), %d en attente", len(reponse.get("synced_uuids", [])),
                      self.stockage.nb_en_attente())
+        self._appliquer_reglages(reponse.get("reglages"))
         self._controler_horloge(reponse.get("server_time_utc"))
         self._changer_etat(True)
         return True
+
+    def _appliquer_reglages(self, reglages):
+        """Réglage modifié dans le site : pris en compte à la synchro suivante (quelques
+        secondes), sans redémarrer le boîtier ni changer de clé."""
+        if not isinstance(reglages, dict) or reglages == self.reglages:
+            return
+        if self.reglages is not None:
+            log.info("Nouveau réglage du site : %s%s%s", reglages.get("prof") or "aucun prof",
+                     ", accueil (enregistrement des cartes)" if reglages.get("accueil") else "",
+                     ", mode SAE" if reglages.get("mode_sae") else "")
+        self.reglages = reglages
+
+    @property
+    def accueil(self):
+        """True / False d'après le site ; None tant que le serveur n'a pas répondu."""
+        return None if self.reglages is None else bool(self.reglages.get("accueil"))
 
     def _controler_horloge(self, heure_serveur):
         """Prévient si l'horloge du boîtier dérive (pile du RTC vide, NTP absent...)."""

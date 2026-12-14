@@ -40,10 +40,9 @@ def trouver_seance(db: Session, boitier, nfc_uid: str, t: datetime, id_prof: int
     de l'étudiant à cette heure."""
     if boitier is None:
         return None
-    if id_prof:
-        prof = db.get(models.ProfesseurDB, id_prof)
-        if prof and prof.secretaire:
-            return None          # clé du secrétariat : enregistrement de cartes, pas une présence
+    prof = db.get(models.ProfesseurDB, id_prof or boitier.id_prof) if (id_prof or boitier.id_prof) else None
+    if prof and prof.secretaire and (id_prof or not sae):
+        return None              # secrétariat : enregistrement de cartes, pas une présence
 
     fenetre = db.query(models.SeanceDB).filter(
         models.SeanceDB.date_debut <= t + timedelta(minutes=AVANCE_POINTAGE_MIN),
